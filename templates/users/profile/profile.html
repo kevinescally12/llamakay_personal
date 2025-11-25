@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mi Perfil - Llamkay.pe{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/users/profile/perfil.css' %}">
+{% endblock %}
+
+{% block content %}
+<!-- ========== HEADER ========== -->
+<header class="header">
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{% url 'llamkay:dashboard' %}" class="logo">
+                <span>Llamkay</span>
+            </a>
+            
+            <ul class="nav-menu">
+                <li><a href="{% url 'llamkay:dashboard' %}" class="nav-link">Dashboard</a></li>
+                <li><a href="{% url 'jobs:buscar_trabajos' %}" class="nav-link">Trabajos</a></li>
+                <li><a href="{% url 'users:perfil' %}" class="nav-link active">Mi Perfil</a></li>
+            </ul>
+            
+            <a href="{% url 'users:logout' %}" class="btn-nav">Cerrar Sesión</a>
+        </div>
+    </nav>
+</header>
+
+<!-- ========== MODAL DE EDICIÓN ========== -->
+<div class="edit-profile-modal" id="editProfileModal" style="display: none;">
+    <div class="modal-content">
+        <form method="POST" enctype="multipart/form-data" id="form-editar-perfil" action="{% url 'users:actualizar_perfil' %}">
+            {% csrf_token %}
+            <h2>Editar Perfil</h2>
+
+            <div class="form-grid">
+                <div class="form-group full-width">
+                    <label for="foto">Foto de perfil:</label>
+                    <input type="file" name="foto" id="foto" accept="image/*">
+                </div>
+
+                <div class="form-group">
+                    <label for="telefono">Teléfono:</label>
+                    <input type="text" name="telefono" id="telefono" value="{{ usuario.telefono|default:'' }}" placeholder="999999999">
+                </div>
+
+                <div class="form-group">
+                    <label for="disponibilidad">Disponibilidad:</label>
+                    <input type="text" name="disponibilidad" id="disponibilidad" value="{{ disponibilidad|default:'' }}" placeholder="Lunes a Viernes, 8am-6pm">
+                </div>
+
+                <div class="form-group full-width">
+                    <label for="descripcion">Descripción:</label>
+                    <textarea name="descripcion" id="descripcion" rows="4" placeholder="Cuéntanos sobre ti...">{{ profile.bio|default:'' }}</textarea>
+                </div>
+            </div>
+
+            <div class="modal-buttons">
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                <button type="button" data-action="cerrar-modal" class="btn btn-secondary">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========== CONTENIDO PRINCIPAL ========== -->
+<div class="container">
+    <!-- Profile Header -->
+    <div class="profile-header">
+        <div class="profile-hero">
+            <div class="profile-avatar">
+                {% if profile and profile.foto_url %}
+                    <img src="{{ profile.foto_url.url }}" alt="Foto de perfil" class="profile-photo">
+                {% else %}
+                    <span class="initials">{{ usuario.nombres|slice:":1" }}{{ usuario.apellidos|slice:":1" }}</span>
+                {% endif %}
+                <div class="profile-status"></div>
+            </div>
+
+            <div class="profile-info">
+                <h1>{{ usuario.nombres }} {{ usuario.apellidos }}</h1>
+                
+                <div class="profile-details">
+                    <span class="detail-item">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                        </svg>
+                        {{ usuario.email }}
+                    </span>
+
+                    <span class="detail-item">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        {% if usuario.tipo_usuario == "trabajador" %}Trabajador
+                        {% elif usuario.tipo_usuario == "empleador" %}Empleador
+                        {% elif usuario.tipo_usuario == "ambos" %}Trabajador y Empleador
+                        {% elif usuario.tipo_usuario == "empresa" %}Empresa
+                        {% else %}No especificado
+                        {% endif %}
+                    </span>
+
+                    <span class="detail-item">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        {% if usuario.id_comunidad and usuario.id_comunidad.id_distrito %}
+                            {{ usuario.id_comunidad.id_distrito.nombre }}, {{ usuario.id_comunidad.id_distrito.id_provincia.nombre }}
+                        {% else %}
+                            Sin ubicación
+                        {% endif %}
+                    </span>
+                </div>
+
+                <div class="profile-badges">
+                    <div class="profile-badge">Disponible</div>
+                    {% if usuario.verificado %}
+                        <div class="profile-badge">Verificado</div>
+                    {% endif %}
+                    {% if usuario.rating_promedio >= 4.5 %}
+                        <div class="profile-badge">Confiable</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="profile-actions">
+            <button class="btn btn-primary" data-action="editar-perfil">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+                Editar Perfil
+            </button>
+            <a href="{% url 'users:exportar_portafolio' %}" class="btn btn-secondary" target="_blank">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Exportar PDF
+            </a>
+            {% if usuario.telefono %}
+            <a href="https://wa.me/51{{ usuario.telefono }}" class="btn btn-secondary" target="_blank">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                WhatsApp
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab active" data-tab="general">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4* 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            General
+        </button>
+        <button class="tab" data-tab="experience">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+            Experiencia
+        </button>
+        <button class="tab" data-tab="certifications">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+            </svg>
+            Certificaciones
+        </button>
+        <button class="tab" data-tab="ratings">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            Calificaciones
+        </button>
+    </div>
+
+    <!-- Tab: General -->
+    <div id="general" class="tab-content active">
+        <div class="content-grid">
+            <div class="card">
+                <h3>Contacto & Disponibilidad</h3>
+                <div class="info-list">
+                    <div class="info-item">
+                        <span class="info-label">Teléfono:</span>
+                        <span class="info-value">{{ usuario.telefono|default:"No especificado" }}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Disponibilidad:</span>
+                        <span class="info-value">{{ disponibilidad|default:"No especificada" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Estadísticas</h3>
+                <div class="stats-compact">
+                    <div class="stat-item">
+                        <span class="stat-number">{{ usuario.trabajos_completados|default:0 }}</span>
+                        <span class="stat-label">Completados</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ usuario.total_calificaciones|default:0 }}</span>
+                        <span class="stat-label">Calificaciones</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">{{ usuario.rating_promedio|floatformat:1|default:"0.0" }}⭐</span>
+                        <span class="stat-label">Rating</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card full-width">
+                <h3>Sobre Mí</h3>
+                <p class="bio">
+                    {{ profile.bio|default:"Sin descripción aún. Agrega información sobre ti para que los empleadores conozcan mejor tu perfil profesional." }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab: Experience -->
+    <div id="experience" class="tab-content">
+        <div class="card">
+            <h3>Trabajos Realizados</h3>
+            {% if trabajos_realizados %}
+                <div class="experience-list">
+                    {% for trabajo in trabajos_realizados %}
+                        <div class="experience-item">
+                            <h4>{{ trabajo.titulo }}</h4>
+                            <p class="experience-company">{{ trabajo.empresa|default:"Independiente" }}</p>
+                            <p class="experience-desc">{{ trabajo.descripcion|truncatechars:150 }}</p>
+                            <p class="experience-date">
+                                {{ trabajo.fecha_inicio|date:"M Y" }} - 
+                                {% if trabajo.actualmente %}Presente{% else %}{{ trabajo.fecha_fin|date:"M Y" }}{% endif %}
+                            </p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                    </svg>
+                    <p>No tienes trabajos registrados aún.</p>
+                    <small>Agrega tu experiencia laboral para mejorar tu perfil</small>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab: Certifications -->
+    <div id="certifications" class="tab-content">
+        <div class="card">
+            <h3>Certificaciones y Documentos</h3>
+            {% if certificaciones %}
+                <div class="cert-grid">
+                    {% for cert in certificaciones %}
+                        <div class="cert-card">
+                            <div class="cert-icon">Document</div>
+                            <div class="cert-info">
+                                <h4>{{ cert.titulo }}</h4>
+                                <p>{{ cert.institucion|default:"Institución no especificada" }}</p>
+                                <small>{{ cert.created_at|date:"d/m/Y" }}</small>
+                            </div>
+                            {% if cert.archivo %}
+                                <a href="{{ cert.archivo.url }}" target="_blank" class="cert-btn">Ver</a>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                        <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                    </svg>
+                    <p>No has subido certificaciones aún.</p>
+                    <small>Las certificaciones generan más confianza en tu perfil</small>
+                    <a href="{% url 'users:subir_certificacion' %}" class="btn btn-primary" style="margin-top: 1rem;">Subir Certificación</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab: Ratings -->
+    <div id="ratings" class="tab-content">
+        <div class="card">
+            <h3>Calificaciones Recibidas</h3>
+            {% if calificaciones %}
+                <div class="ratings-summary">
+                    <div class="rating-big">
+                        <span class="rating-number">{{ usuario.rating_promedio|floatformat:1 }}</span>
+                        <div class="rating-stars-big">
+                            {% for i in "12345" %}
+                                {% if forloop.counter <= usuario.rating_promedio %}⭐{% else %}☆{% endif %}
+                            {% endfor %}
+                        </div>
+                        <span class="rating-count">{{ usuario.total_calificaciones }} calificaciones</span>
+                    </div>
+                </div>
+                
+                <div class="ratings-list">
+                    {% for calificacion in calificaciones %}
+                        <div class="rating-item">
+                            <div class="rating-header">
+                                <div class="rating-author-info">
+                                    <span class="rating-author-avatar">{{ calificacion.id_autor.nombres|slice:":1" }}</span>
+                                    <div>
+                                        <strong>{{ calificacion.id_autor.nombres }} {{ calificacion.id_autor.apellidos }}</strong>
+                                        <small>{{ calificacion.created_at|date:"d/m/Y" }}</small>
+                                    </div>
+                                </div>
+                                <div class="rating-stars">
+                                    {% for i in "12345" %}
+                                        {% if forloop.counter <= calificacion.puntuacion %}⭐{% else %}☆{% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <p class="rating-comment">"{{ calificacion.comentario|default:"Sin comentario" }}"</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    <p>No tienes calificaciones aún.</p>
+                    <small>Completa trabajos para recibir calificaciones</small>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ========== FOOTER ========== -->
+<footer class="footer">
+    <div class="footer-container">
+        <div class="footer-brand">
+            <div class="footer-logo">
+                <span>Llamkay</span>
+            </div>
+            <p>Conectando talentos con oportunidades laborales en todo el Perú</p>
+        </div>
+        
+        <div class="footer-links">
+            <div class="footer-column">
+                <h4>Plataforma</h4>
+                <ul>
+                    <li><a href="{% url 'jobs:buscar_trabajos' %}">Buscar trabajos</a></li>
+                    <li><a href="{% url 'users:perfil' %}">Mi Perfil</a></li>
+                    <li><a href="{% url 'chats:lista_chats' %}">Mis Mensajes</a></li>
+                </ul>
+            </div>
+            
+            <div class="footer-column">
+                <h4>Soporte</h4>
+                <ul>
+                    <li><a href="#">Centro de ayuda</a></li>
+                    <li><a href="{% url 'soporte:denuncias' %}">Mis Denuncias</a></li>
+                    <li><a href="#">Términos de servicio</a></li>
+                    <li><a href="#">Política de privacidad</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer-bottom">
+        <p>&copy; 2025 Llamkay.pe. Todos los derechos reservados.</p>
+    </div>
+</footer>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/users/profile/perfil.js' %}"></script>
+{% endblock %}
